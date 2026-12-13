@@ -11,7 +11,15 @@ export type OrderItem = {
   unit_price?: number;
   remarks?: string;
   production_date_override?: string | null;
-  customers?: { name: string; short_name?: string | null; address?: string };
+  customers?: {
+    name: string;
+    short_name?: string | null;
+    address?: string | null;
+    contact_name?: string | null;
+    postal_code?: string | null;
+    phone?: string | null;
+    fax?: string | null;
+  };
   products?: { name: string; variant_name: string; unit_per_cs: number };
 };
 
@@ -86,6 +94,10 @@ export type OrderGroup = {
   customerName: string;
   customerShortName: string;
   customerAddress: string;
+  customerContactName: string;
+  customerPostalCode: string;
+  customerPhone: string;
+  customerFax: string;
   customerId: string;
   customerOrderNo: string;
   orderDate: string;

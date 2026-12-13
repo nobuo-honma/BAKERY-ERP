@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit, FileText } from "lucide-react";
+import { Edit, FileText, Printer } from "lucide-react";
 import { pcsToDisplay } from "@/lib/bom-calculator";
 import { parseLocalDate } from "@/lib/date-utils";
 import { formatListDate, type OrderGroup } from "@/components/orders/types";
@@ -12,10 +12,12 @@ export function OrderCardsView({
   orderGroups,
   canEdit,
   onEditGroup,
+  onPrintOrder,
 }: {
   orderGroups: OrderGroup[];
   canEdit: boolean;
   onEditGroup: (group: OrderGroup) => void;
+  onPrintOrder: (group: OrderGroup) => void;
 }) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -47,17 +49,30 @@ export function OrderCardsView({
                     {group.customerName}
                   </CardTitle>
                 </div>
-                {canEdit && (
+                <div className="flex shrink-0 items-center">
                   <Button
                     variant="ghost"
-                    size="icon"
-                    onClick={() => onEditGroup(group)}
-                    title="受注編集"
-                    className="h-8 w-8 shrink-0 text-slate-500 hover:text-blue-600"
+                    size="sm"
+                    onClick={() => onPrintOrder(group)}
+                    title="受注確認書を印刷"
+                    aria-label="受注確認書を印刷"
+                    className="h-8 px-2 text-xs text-slate-600 hover:text-blue-700"
                   >
-                    <Edit className="h-4 w-4" />
+                    <Printer className="mr-1 h-3.5 w-3.5" />
+                    受注書PDF
                   </Button>
-                )}
+                  {canEdit && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onEditGroup(group)}
+                      title="受注編集"
+                      className="h-8 w-8 text-slate-500 hover:text-blue-600"
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className="mt-2">
                 {group.status === "received" && (

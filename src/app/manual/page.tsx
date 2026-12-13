@@ -480,6 +480,9 @@ export default function ManualPage() {
                   <Step n={4} title="「受注を確定する」ボタンで保存">
                     <p>エラーや不足アラートを確認後、問題がなければ下部の「受注を確定する」ボタンを押して登録を完了します。</p>
                   </Step>
+                  <Step n={5} title="受注確認書をPDF出力">
+                    <p>受注一覧のカードにある「受注書PDF」ボタンを押すと、得意先マスタの宛先情報と受注明細を添付書式に合わせた確認書として表示できます。印刷画面から印刷またはPDF保存してください。</p>
+                  </Step>
 
                   <Accordion title="応用: 受注情報の編集・キャンセルとBOM警告時の連動">
                     <div className="space-y-3">
@@ -589,6 +592,9 @@ export default function ManualPage() {
 
                   <SectionHead icon={Calendar}>MRP（資材所要量計画）在庫予測カレンダー</SectionHead>
                   <p className="text-slate-700 mb-4">今日から30日先までの原料・資材の在庫推移を自動シミュレーションする機能です。「在庫予測」タブを開いて確認します。</p>
+                  <NoteBox type="caution">
+                    ダッシュボードでは、製造計画によるBOM消費と入荷予定を反映し、今後14日以内に安全在庫を下回る見込みの原材料を、予測日・不足見込み量とともに表示します。発注内容は「入荷管理で発注内容を確認」から確認してください。
+                  </NoteBox>
 
                   <div className="bg-white border rounded-xl p-5 shadow-sm space-y-4 mb-8">
                     <div>

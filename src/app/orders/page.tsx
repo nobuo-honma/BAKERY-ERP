@@ -27,6 +27,7 @@ import { OrderGanttView } from "@/components/orders/OrderGanttView";
 import { OrderListView } from "@/components/orders/OrderListView";
 import { OrderCardsView } from "@/components/orders/OrderCardsView";
 import { ShippedOrdersView } from "@/components/orders/ShippedOrdersView";
+import { OrderConfirmationPrintView } from "@/components/orders/OrderConfirmationPrintView";
 import type {
   BomSimulationEntry,
   OrderBomWithStock,
@@ -49,6 +50,7 @@ export default function OrdersPage() {
   const [customers, setCustomers] = useState<OrderCustomer[]>([]);
   const [products, setProducts] = useState<OrderProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [printingGroup, setPrintingGroup] = useState<OrderGroup | null>(null);
 
   const [displayMode, setDisplayMode] = useState<"cards" | "list" | "progress" | "shipped">("cards");
   const [ganttStartDate, setGanttStartDate] = useState<string>(() =>
@@ -89,7 +91,7 @@ export default function OrdersPage() {
       supabase
         .from("orders")
         .select(
-          "*, customers (name, short_name, address), products (name, variant_name, unit_per_kg, unit_per_cs)",
+          "*, customers (name, short_name, address, contact_name, postal_code, phone, fax), products (name, variant_name, unit_per_kg, unit_per_cs)",
         )
         .order("order_date", { ascending: false }),
       supabase.from("customers").select("id, name, address"),
@@ -226,6 +228,10 @@ export default function OrdersPage() {
           customerName: o.customers?.name || "",
           customerShortName: o.customers?.short_name || "",
           customerAddress: o.customers?.address || "",
+          customerContactName: o.customers?.contact_name || "",
+          customerPostalCode: o.customers?.postal_code || "",
+          customerPhone: o.customers?.phone || "",
+          customerFax: o.customers?.fax || "",
           customerId: o.customer_id,
           customerOrderNo: o.customer_order_no || "",
           orderDate: o.order_date,
@@ -522,6 +528,15 @@ export default function OrdersPage() {
     }
   };
 
+  if (printingGroup) {
+    return (
+      <OrderConfirmationPrintView
+        group={printingGroup}
+        onBack={() => setPrintingGroup(null)}
+      />
+    );
+  }
+
   return (
     <div className="bg-transparent">
       {(displayMode === "list" || displayMode === "progress" || displayMode === "shipped") && (
@@ -655,7 +670,12 @@ export default function OrdersPage() {
       )}
 
       {displayMode === "cards" && (
-        <OrderCardsView orderGroups={orderGroups} canEdit={canEdit} onEditGroup={openModal} />
+        <OrderCardsView
+          orderGroups={orderGroups}
+          canEdit={canEdit}
+          onEditGroup={openModal}
+          onPrintOrder={setPrintingGroup}
+        />
       )}
 
       {displayMode === "shipped" && (

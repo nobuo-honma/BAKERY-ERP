@@ -7,11 +7,33 @@ import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Package, Truck, Calendar, Lock, Loader2, Clock, CheckCircle2, AlertTriangle, FileText, Trash2, ClipboardCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
+import { addDaysYMD, getTodayString, parseLocalDate } from "@/lib/date-utils";
+import {
+  calculateInventoryForecast,
+  type BomRule,
+  type ForecastInputArrival,
+  type ForecastInputPlan,
+} from "@/lib/bom-calculator";
+import type { ItemStock } from "@/components/inventory/types";
 
 type InventoryItem = {
+  id: string;
   name: string;
+  item_type: "raw_material" | "material";
+  unit: string;
+  unit_size: number;
+  unit_price: number;
   safety_stock: number;
   item_stocks?: Array<{ quantity: number | null }> | { quantity: number | null } | null;
+};
+
+type ForecastShortageAlert = {
+  itemId: string;
+  itemName: string;
+  unit: string;
+  shortageDate: string;
+  projectedQty: number;
+  shortageQty: number;
 };
 
 type OrderRow = {
@@ -87,6 +109,8 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   const [alerts, setAlerts] = useState<{ shortages: string[]; warnings: string[]; total: number }>({ shortages: [], warnings: [], total: 0 });
+  const [forecastShortages, setForecastShortages] = useState<ForecastShortageAlert[]>([]);
+  const [forecastError, setForecastError] = useState<string | null>(null);
   const [todayProd, setTodayProd] = useState<{ totalCs: number; detail: string }>({ totalCs: 0, detail: "予定なし" });
   const [todayShip, setTodayShip] = useState<{ totalCs: number; detail: string }>({ totalCs: 0, detail: "予定なし" });
   const [ongoingGroups, setOngoingGroups] = useState<OrderGroup[]>([]);
@@ -98,12 +122,25 @@ export default function Dashboard() {
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
-    const d = new Date();
-    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = getTodayString();
 
     try {
       // 1. 原材料アラート
-      const { data: itemsData } = await supabase.from("items").select("name, safety_stock, item_stocks(quantity)");
+      const [itemsResult, bomsResult, plansResult, arrivalsResult] = await Promise.all([
+        supabase
+          .from("items")
+          .select("id, name, item_type, unit, unit_size, unit_price, safety_stock, item_stocks(quantity)"),
+        supabase.from("bom").select("product_id, item_id, basis_type, usage_rate"),
+        supabase
+          .from("production_plans")
+          .select("product_id, production_date, production_kg, planned_cs, status")
+          .eq("status", "planned"),
+        supabase
+          .from("arrivals")
+          .select("item_id, expected_date, quantity, status")
+          .in("status", ["pending", "arrived"]),
+      ]);
+      const { data: itemsData, error: itemsError } = itemsResult;
       const shortages: string[] = []; const warnings: string[] = [];
       if (itemsData) {
         itemsData.forEach((item: InventoryItem) => {
@@ -115,6 +152,62 @@ export default function Dashboard() {
         });
       }
       setAlerts({ shortages, warnings, total: shortages.length + warnings.length });
+
+      const forecastErrorResult =
+        itemsError || bomsResult.error || plansResult.error || arrivalsResult.error;
+      if (forecastErrorResult) {
+        console.error("Dashboard shortage forecast fetch error:", forecastErrorResult);
+        setForecastError("原材料の不足予測を取得できませんでした。時間をおいて再読み込みしてください。");
+        setForecastShortages([]);
+      } else {
+        setForecastError(null);
+        const forecastItems = ((itemsData ?? []) as InventoryItem[]).map((item) => {
+          const stock = Array.isArray(item.item_stocks)
+            ? item.item_stocks[0]?.quantity
+            : item.item_stocks?.quantity;
+          return {
+            id: item.id,
+            name: item.name,
+            item_type: item.item_type,
+            unit: item.unit,
+            unit_size: item.unit_size || 1,
+            unit_price: item.unit_price || 0,
+            safety_stock: item.safety_stock || 0,
+            current_qty: stock ?? 0,
+          } satisfies ItemStock;
+        });
+        const forecast = calculateInventoryForecast({
+          items: forecastItems,
+          boms: (bomsResult.data ?? []) as BomRule[],
+          plans: (plansResult.data ?? []) as ForecastInputPlan[],
+          arrivals: (arrivalsResult.data ?? []) as ForecastInputArrival[],
+          daysCount: 30,
+          startDate: todayStr,
+        });
+        const alertLimit = addDaysYMD(todayStr, 14);
+        const forecastAlerts = forecastItems
+          .filter((item) => item.item_type === "raw_material")
+          .flatMap((item) => {
+            const safetyStock = Math.max(0, item.safety_stock);
+            const shortageDate = forecast.dates.find(
+              (date) =>
+                date <= alertLimit &&
+                forecast.byItemId[item.id][date].endQty < safetyStock,
+            );
+            if (!shortageDate) return [];
+            const projectedQty = forecast.byItemId[item.id][shortageDate].endQty;
+            return [{
+              itemId: item.id,
+              itemName: item.name,
+              unit: item.unit,
+              shortageDate,
+              projectedQty,
+              shortageQty: Math.max(0, safetyStock - projectedQty),
+            }];
+          })
+          .sort((a, b) => a.shortageDate.localeCompare(b.shortageDate));
+        setForecastShortages(forecastAlerts);
+      }
 
       // 2. 本日の製造
       const { data: prodData } = await supabase.from("production_plans").select("planned_cs, products(name)").eq("production_date", todayStr);
@@ -286,7 +379,11 @@ export default function Dashboard() {
       if (!yo41.data) haccpCheck.push("廃棄物(YO-41)");
       setMissingHaccp(haccpCheck);
 
-    } catch (error) { console.error("Dashboard fetch error:", error); }
+    } catch (error) {
+      console.error("Dashboard fetch error:", error);
+      setForecastError("原材料の不足予測を取得できませんでした。時間をおいて再読み込みしてください。");
+      setForecastShortages([]);
+    }
     setLoading(false);
   }, []);
 
@@ -395,6 +492,46 @@ export default function Dashboard() {
 
         {/* --- 右側: 賞味期限・廃棄アラート --- */}
         <div className="flex flex-col gap-6">
+
+          <div>
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-800">
+              <AlertTriangle className="h-5 w-5 text-red-600" /> 原材料の不足予測（14日以内）
+            </h2>
+            <Card className="border-red-200 shadow-sm overflow-hidden">
+              {forecastError ? (
+                <div className="p-4 text-sm font-bold text-red-700 bg-red-50">{forecastError}</div>
+              ) : forecastShortages.length > 0 ? (
+                <div className="divide-y divide-red-100">
+                  {forecastShortages.map((item) => (
+                    <div key={item.itemId} className="p-3 bg-red-50/70 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-red-900">{item.itemName}</div>
+                        <div className="text-xs text-red-700">
+                          {parseLocalDate(item.shortageDate).toLocaleDateString("ja-JP")}
+                          {" "}に安全在庫を下回る見込み
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-xs text-red-700">
+                          安全在庫まで不足 {item.shortageQty.toLocaleString(undefined, { maximumFractionDigits: 2 })} {item.unit}
+                        </div>
+                        <div className="font-black text-red-700">
+                          予測在庫 {item.projectedQty.toLocaleString(undefined, { maximumFractionDigits: 2 })} {item.unit}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <Link href="/arrivals" className="block p-3 text-center text-sm font-bold text-blue-700 hover:bg-blue-50">
+                    入荷管理で発注内容を確認
+                  </Link>
+                </div>
+              ) : (
+                <div className="p-5 text-center text-sm font-bold text-emerald-700 bg-emerald-50">
+                  今後14日以内に安全在庫を下回る原材料はありません。
+                </div>
+              )}
+            </Card>
+          </div>
 
           {/* 廃棄対象サンプル */}
           <div>

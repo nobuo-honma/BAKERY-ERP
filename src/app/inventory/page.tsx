@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Package, Save, Loader2, Lock, Printer, Plus, UploadCloud } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { addDaysYMD, getTodayString, normalizeDateStr } from "@/lib/date-utils";
-import { calculateBomRequirement, roundQuantity } from "@/lib/bom-calculator";
+import { normalizeDateStr } from "@/lib/date-utils";
+import {
+  calculateInventoryForecast,
+  roundQuantity,
+} from "@/lib/bom-calculator";
 import { ItemStockTable } from "@/components/inventory/ItemStockTable";
 import { ProductStockTable } from "@/components/inventory/ProductStockTable";
 import { StockForecastTab } from "@/components/inventory/StockForecastTab";
@@ -701,77 +704,24 @@ export default function InventoryPage() {
   };
 
   const forecastResult = useMemo(() => {
-    const todayStr = getTodayString();
-    const dates = Array.from({ length: 30 }, (_, i) => addDaysYMD(todayStr, i));
-    const fData: Record<string, ForecastItemData> = {};
-
-    [...rawMaterials, ...materials].forEach((item) => {
-      fData[item.id] = { item, days: {} };
-      dates.forEach((date) => {
-        fData[item.id].days[date] = { date, inQty: 0, arrivedQty: 0, outQty: 0, endQty: 0 };
-      });
+    const items = [...rawMaterials, ...materials];
+    const forecast = calculateInventoryForecast({
+      items,
+      boms,
+      plans: pendingPlans,
+      arrivals: allArrivals,
+      daysCount: 30,
     });
-
-    allArrivals.forEach((arr) => {
-      const itemF = fData[arr.item_id];
-      if (!itemF) return;
-      const arrDate = normalizeDateStr(arr.expected_date);
-      if (!arrDate) return;
-
-      const qty =
-        itemF.item.item_type === "raw_material"
-          ? roundQuantity(arr.quantity)
-          : Math.round(arr.quantity);
-
-      if (arr.status === "arrived") {
-        if (arrDate >= todayStr && itemF.days[arrDate]) {
-          itemF.days[arrDate].arrivedQty = roundQuantity(
-            itemF.days[arrDate].arrivedQty + qty,
-          );
-        }
-      } else {
-        const targetDate = arrDate < todayStr ? todayStr : arrDate;
-        if (itemF.days[targetDate]) {
-          itemF.days[targetDate].inQty = roundQuantity(itemF.days[targetDate].inQty + qty);
-        }
-      }
-    });
-
-    pendingPlans.forEach((plan) => {
-      const planDate = normalizeDateStr(plan.production_date);
-      if (!planDate) return;
-
-      const targetDate = planDate < todayStr ? todayStr : planDate;
-      const productBoms = boms.filter((b) => b.product_id === plan.product_id);
-      productBoms.forEach((bom) => {
-        const itemF = fData[bom.item_id];
-        if (itemF && itemF.days[targetDate]) {
-          const calculatedOut = calculateBomRequirement(
-            bom.usage_rate,
-            bom.basis_type,
-            plan.production_kg,
-            plan.planned_cs,
-          );
-          const outQty =
-            itemF.item.item_type === "raw_material"
-              ? calculatedOut
-              : Math.round(calculatedOut);
-          itemF.days[targetDate].outQty = roundQuantity(itemF.days[targetDate].outQty + outQty);
-        }
-      });
-    });
-
-    Object.values(fData).forEach((itemF) => {
-      let current = itemF.item.current_qty;
-      dates.forEach((date) => {
-        const day = itemF.days[date];
-        const rawNext = roundQuantity(current + day.inQty - day.outQty);
-        current = itemF.item.item_type === "raw_material" ? rawNext : Math.round(rawNext);
-        day.endQty = current;
-      });
-    });
-
-    return { dates, fData };
+    const fData = Object.fromEntries(
+      items.map((item) => [
+        item.id,
+        {
+          item,
+          days: forecast.byItemId[item.id],
+        },
+      ]),
+    ) satisfies Record<string, ForecastItemData>;
+    return { dates: forecast.dates, fData };
   }, [rawMaterials, materials, boms, pendingPlans, allArrivals]);
 
   const filteredForecastData = useMemo(() => {
