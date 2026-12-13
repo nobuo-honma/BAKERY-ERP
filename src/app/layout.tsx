@@ -8,6 +8,7 @@ import { ChatAssistant } from "@/components/chat-assistant";
 import { ThemeProvider } from "@/components/theme-provider";
 
 const inter = Inter({ subsets: ["latin"] });
+const isGitHubPages = process.env.NEXT_PUBLIC_DEPLOY_TARGET === "github-pages";
 
 export const metadata: Metadata = {
   title: "備蓄パン 製造・HACCP管理システム",
@@ -29,7 +30,7 @@ export default function RootLayout({
               <main className="app-main flex-1 p-4 md:px-8 md:py-10 max-w-screen-2xl mx-auto w-full">
                 {children}
               </main>
-              <ChatAssistant />
+              {!isGitHubPages && <ChatAssistant />}
             </div>
           </AuthProvider>
         </ThemeProvider>

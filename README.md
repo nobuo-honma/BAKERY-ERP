@@ -46,7 +46,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 GOOGLE_GENERATIVE_AI_API_KEY=your-gemini-api-key
 ```
 
-> AIチャット機能はサーバー側の `POST /api/chat` エンドポイントを利用するため、Vercel や Node.js サーバー等の Next.js サーバー実行環境にデプロイしてください（静的エクスポートでは動作しません）。
+> GitHub Pagesでは静的エクスポートで公開するため、サーバー側の `POST /api/chat` を使うAIチャット機能は無効になります。AIチャットを利用する場合は、VercelやNode.jsサーバー等のNext.jsサーバー実行環境にデプロイしてください。
 
 ### 3. 開発・検証コマンド
 
