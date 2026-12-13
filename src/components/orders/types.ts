@@ -15,6 +15,20 @@ export type OrderItem = {
   products?: { name: string; variant_name: string; unit_per_cs: number };
 };
 
+export type OrderShipmentRecord = {
+  id: string;
+  order_id: string;
+  ship_date: string;
+  lot_code: string;
+  qty_cs: number;
+  qty_piece: number;
+  orders?: {
+    customer_order_no?: string | null;
+    customers?: { name: string } | null;
+    products?: { name: string; variant_name: string } | null;
+  } | null;
+};
+
 export type ProductionDateEntry = {
   key: string;
   productionPlanId: string | null;

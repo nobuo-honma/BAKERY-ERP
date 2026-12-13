@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   List,
   CheckCircle2,
+  Truck,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -25,6 +26,7 @@ import { OrderFormDialog } from "@/components/orders/OrderFormDialog";
 import { OrderGanttView } from "@/components/orders/OrderGanttView";
 import { OrderListView } from "@/components/orders/OrderListView";
 import { OrderCardsView } from "@/components/orders/OrderCardsView";
+import { ShippedOrdersView } from "@/components/orders/ShippedOrdersView";
 import type {
   BomSimulationEntry,
   OrderBomWithStock,
@@ -34,18 +36,21 @@ import type {
   OrderGroup,
   OrderItem,
   OrderProduct,
+  OrderShipmentRecord,
   ProductionDateEntry,
 } from "@/components/orders/types";
 
 export default function OrdersPage() {
   const { canEdit } = useAuth();
   const [orderGroups, setOrderGroups] = useState<OrderGroup[]>([]);
+  const [shippedShipments, setShippedShipments] = useState<OrderShipmentRecord[]>([]);
+  const [shipmentHistoryError, setShipmentHistoryError] = useState<string | null>(null);
   const [productionDates, setProductionDates] = useState<Record<string, ProductionDateEntry[]>>({});
   const [customers, setCustomers] = useState<OrderCustomer[]>([]);
   const [products, setProducts] = useState<OrderProduct[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [displayMode, setDisplayMode] = useState<"cards" | "list" | "progress">("cards");
+  const [displayMode, setDisplayMode] = useState<"cards" | "list" | "progress" | "shipped">("cards");
   const [ganttStartDate, setGanttStartDate] = useState<string>(() =>
     formatDateYMD(getMonday(new Date())),
   );
@@ -79,6 +84,7 @@ export default function OrdersPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setShipmentHistoryError(null);
     const [{ data: oData }, { data: cData }, { data: pData }] = await Promise.all([
       supabase
         .from("orders")
@@ -89,6 +95,33 @@ export default function OrdersPage() {
       supabase.from("customers").select("id, name, address"),
       supabase.from("products").select("*"),
     ]);
+
+    const shipmentHistory: OrderShipmentRecord[] = [];
+    const shipmentPageSize = 500;
+    let shipmentOffset = 0;
+    let shipmentHistoryFailed = false;
+    while (true) {
+      const { data, error } = await supabase
+        .from("shipments")
+        .select(
+          "id, order_id, ship_date, lot_code, qty_cs, qty_piece, orders(customer_order_no, customers(name), products(name, variant_name))",
+        )
+        .eq("status", "shipped")
+        .order("ship_date", { ascending: false })
+        .order("id", { ascending: false })
+        .range(shipmentOffset, shipmentOffset + shipmentPageSize - 1);
+      if (error) {
+        setShipmentHistoryError(`出荷実績の取得に失敗しました: ${error.message}`);
+        shipmentHistoryFailed = true;
+        break;
+      }
+
+      const page = (data ?? []) as OrderShipmentRecord[];
+      shipmentHistory.push(...page);
+      if (page.length < shipmentPageSize) break;
+      shipmentOffset += shipmentPageSize;
+    }
+    setShippedShipments(shipmentHistoryFailed ? [] : shipmentHistory);
 
     const typedOrders = (oData ?? []) as OrderItem[];
     const orderIds = typedOrders.map((order) => order.id);
@@ -491,7 +524,7 @@ export default function OrdersPage() {
 
   return (
     <div className="bg-transparent">
-      {(displayMode === "list" || displayMode === "progress") && (
+      {(displayMode === "list" || displayMode === "progress" || displayMode === "shipped") && (
         <style>{`
           @media print {
             header, nav, .orders-screen-controls { display: none !important; }
@@ -503,6 +536,9 @@ export default function OrdersPage() {
             .orders-print-list table { font-size: 9pt; }
             .orders-print-list thead { display: table-header-group; }
             .orders-print-list tr { break-inside: avoid; }
+            .orders-shipped-list table { font-size: 9pt; }
+            .orders-shipped-list thead { display: table-header-group; }
+            .orders-shipped-list tr { break-inside: avoid; }
             .orders-print-hide { display: none !important; }
           }
         `}</style>
@@ -551,7 +587,15 @@ export default function OrdersPage() {
             <CheckCircle2 className="h-4 w-4 mr-2" />
             進捗表
           </Button>
-          {(displayMode === "list" || displayMode === "progress") && (
+          <Button
+            variant={displayMode === "shipped" ? "default" : "outline"}
+            onClick={() => setDisplayMode("shipped")}
+            className={displayMode === "shipped" ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}
+          >
+            <Truck className="h-4 w-4 mr-2" />
+            出荷済一覧
+          </Button>
+          {(displayMode === "list" || displayMode === "progress" || displayMode === "shipped") && (
             <Button variant="outline" onClick={() => window.print()}>
               <Printer className="h-4 w-4 mr-2" />
               印刷/PDF保存
@@ -612,6 +656,14 @@ export default function OrdersPage() {
 
       {displayMode === "cards" && (
         <OrderCardsView orderGroups={orderGroups} canEdit={canEdit} onEditGroup={openModal} />
+      )}
+
+      {displayMode === "shipped" && (
+        <ShippedOrdersView
+          shipments={shippedShipments}
+          loading={loading}
+          error={shipmentHistoryError}
+        />
       )}
     </div>
   );
