@@ -1037,7 +1037,6 @@ export default function OrdersPage() {
                               // そのセル（日）のバー表示スタイル
                               const isBarCompleted = mfgState === "completed" || isDayCompleted;
                               const isBarInProgress = !isBarCompleted && (isDayInProgress || (mfgState === "in_progress" && dayEntries.length === 0));
-                              const isBarNotStarted = !isBarCompleted && !isBarInProgress;
 
                               return (
                                 <td

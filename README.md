@@ -1,38 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BAKERY-ERP（災害備蓄用パン 製造・HACCP統合管理システム）
 
-## Getting Started
+Next.js (App Router) + TypeScript + Supabase で構築された、災害備蓄用パンの受注・製造計画・在庫・入出荷・トレーサビリティ・HACCP衛生記録・AI分析チャットを統合管理するERPシステムです。
 
-First, run the development server:
+## 主な機能
+
+- **中核業務**:
+  - ダッシュボード (`/`)：在庫アラート、本日の製造・出荷予定、進行中受注、期限アラート、HACCP未入力状況、横断検索
+  - 受注管理 (`/orders`)：受注登録・編集・ガントチャート型製造進捗・必要資材計算
+  - 製造管理 (`/production`)：受注紐付け/在庫製造計画、Lot番号・賞味期限自動計算、完了処理、月間スケジュール印刷
+  - 在庫管理 (`/inventory`)：原材料・資材在庫、製品Lot別在庫、先々在庫予測、CSV入出力、棚卸調整履歴
+  - 入荷管理 (`/arrivals`)：発注不足分析、製造シミュレーター、入荷予定・入荷確定処理、発注書印刷
+  - 出荷管理 (`/shipments`)：Lot別ピッキング出荷・在庫減算、出荷管理票印刷
+  - トレーサビリティ (`/traceability`)：Lot番号による製造実績・使用原料・加熱記録・官能検査・出荷先追跡
+  - マスタ管理 (`/master`)：製品・品目・BOM・出荷先マスタ
+- **HACCP・衛生・品質管理 (`/haccp` ほか)**:
+  - 清掃チェック (`YO-21`: `/area-cleaning-checks`)、清掃・点検 (`YO-22`: `/cleaning-checks`)
+  - 施設設備 (`YO-26`: `/facility-checks`)、製造施設 (`YO-27`: `/manufacturing-checks`)
+  - 廃棄物 (`YO-41`: `/waste-checks`)、計量器点検 (`/scale-checks`)
+  - 原材料受入 (`YO-14`: `/material-receiving`)、エコパック製品チェック (`YO-4`: `/ecopack-checks`)
+  - 官能検査 (`YO-30`: `/sensory-tests`)、加熱殺菌記録 (`/fuji-steamy`)
+  - キープサンプル (`/keep-samples`)、来場者記録 (`/visitor-logs`)
+  - 製品説明書 (`/product-descriptions`)、製造工程フロー (`/manufacturing-flows`)、監査ログ (`/audit-logs`)
+- **AI分析アシスタント**:
+  - `POST /api/chat` + 右下フローティングチャット (`ChatAssistant`) による業務データ照会
+
+## 技術スタック
+
+- **Frontend / App**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Lucide React
+- **Backend / DB**: Supabase (`@supabase/supabase-js`) + PostgreSQL RPC / Migrations (`supabase/migrations/`)
+- **AI**: Vercel AI SDK (`ai`, `@ai-sdk/react`, `@ai-sdk/google`)
+
+## セットアップ
+
+### 1. 依存関係のインストール
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. 環境変数 (`.env.local`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+GOOGLE_GENERATIVE_AI_API_KEY=your-gemini-api-key
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> AIチャット機能はサーバー側の `POST /api/chat` エンドポイントを利用するため、Vercel や Node.js サーバー等の Next.js サーバー実行環境にデプロイしてください（静的エクスポートでは動作しません）。
 
-## Learn More
+### 3. 開発・検証コマンド
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run dev       # 開発サーバー起動
+npx tsc --noEmit  # 型チェック
+npm run lint      # ESLint チェック
+npm test          # 単体テスト実行
+npm run build     # 本番ビルド
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## データベース構成
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-This application includes a server-side `POST /api/chat` endpoint, so it must be deployed to a Next.js server platform such as Vercel or a Node.js server. Static export hosting does not support this endpoint. Configure `GOOGLE_GENERATIVE_AI_API_KEY` (or `GEMINI_API_KEY`) in the deployment environment for AI chat.
+- 参考スキーマ: `schema.sql`
+- 差分マイグレーション: `supabase/migrations/`

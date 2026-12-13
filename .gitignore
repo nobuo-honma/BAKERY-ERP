@@ -24,11 +24,25 @@
 .DS_Store
 *.pem
 
-# debug
+# debug and verification logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+build_output.txt
+diff_output.txt
+eslint-report.json
+prettier_error.txt
+tsc*.txt
+tsc*.log
+fix.py
+
+# local tooling & environment-specific dirs
+.gemini/
+.vscode/
+supabase/.temp/
+/BAKERY-ERP/
 
 # env files (can opt-in for committing if needed)
 .env*
