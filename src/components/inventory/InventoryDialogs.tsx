@@ -203,9 +203,10 @@ export function InventoryDialogs({
               <label className="text-xs font-bold text-slate-500">製品選択</label>
               <select
                 value={newStockData.productId}
-                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                  setNewStockData((prev) => ({ ...prev, productId: e.currentTarget.value }))
-                }
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                  const value = e.currentTarget.value;
+                  setNewStockData((prev) => ({ ...prev, productId: value }));
+                }}
                 className="w-full border border-slate-300 rounded-lg p-2.5 bg-white font-bold text-slate-700 text-sm h-11"
               >
                 <option value="">製品を選択してください</option>
@@ -222,9 +223,10 @@ export function InventoryDialogs({
                 type="text"
                 placeholder="例: 2026A"
                 value={newStockData.lotCode}
-                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  setNewStockData((prev) => ({ ...prev, lotCode: e.currentTarget.value }))
-                }
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                  const value = e.currentTarget.value;
+                  setNewStockData((prev) => ({ ...prev, lotCode: value }));
+                }}
                 className="font-bold h-10"
               />
             </div>
@@ -233,9 +235,10 @@ export function InventoryDialogs({
               <Input
                 type="date"
                 value={newStockData.expiryDate}
-                onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  setNewStockData((prev) => ({ ...prev, expiryDate: e.currentTarget.value }))
-                }
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                  const value = e.currentTarget.value;
+                  setNewStockData((prev) => ({ ...prev, expiryDate: value }));
+                }}
                 className="font-bold font-mono h-10"
               />
             </div>
@@ -247,15 +250,16 @@ export function InventoryDialogs({
                   min="0"
                   step="1"
                   value={newStockData.cs || ""}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    const value = e.currentTarget.value;
                     setNewStockData((prev) => ({
                       ...prev,
                       cs:
-                        e.currentTarget.value === ""
+                        value === ""
                           ? 0
-                          : Math.max(0, Math.round(Number(e.currentTarget.value) || 0)),
-                    }))
-                  }
+                          : Math.max(0, Math.round(Number(value) || 0)),
+                    }));
+                  }}
                   className="text-right font-mono font-bold bg-white h-10"
                 />
               </div>
@@ -266,15 +270,16 @@ export function InventoryDialogs({
                   min="0"
                   step="1"
                   value={newStockData.p || ""}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    const value = e.currentTarget.value;
                     setNewStockData((prev) => ({
                       ...prev,
                       p:
-                        e.currentTarget.value === ""
+                        value === ""
                           ? 0
-                          : Math.max(0, Math.round(Number(e.currentTarget.value) || 0)),
-                    }))
-                  }
+                          : Math.max(0, Math.round(Number(value) || 0)),
+                    }));
+                  }}
                   className="text-right font-mono font-bold bg-white h-10"
                 />
               </div>

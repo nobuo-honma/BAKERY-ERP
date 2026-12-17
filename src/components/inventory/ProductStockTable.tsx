@@ -85,15 +85,16 @@ export function ProductStockTable({
                           min="0"
                           step="1"
                           value={batchInputs[stock.id] !== undefined ? batchInputs[stock.id] : ""}
-                          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                            const value = e.currentTarget.value;
                             setBatchInputs((prev) => ({
                               ...prev,
                               [stock.id]:
-                                e.currentTarget.value === ""
+                                value === ""
                                   ? ""
-                                  : Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)),
-                            }))
-                          }
+                                  : Math.max(0, Math.floor(Number(value) || 0)),
+                            }));
+                          }}
                           className={`w-28 text-right font-mono font-bold h-9 ${
                             isChanged
                               ? "border-amber-400 bg-white ring-2 ring-amber-200"
@@ -195,15 +196,16 @@ export function ProductStockTable({
                       min="0"
                       step="1"
                       value={batchInputs[stock.id] !== undefined ? batchInputs[stock.id] : ""}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                        const value = e.currentTarget.value;
                         setBatchInputs((prev) => ({
                           ...prev,
                           [stock.id]:
-                            e.currentTarget.value === ""
+                            value === ""
                               ? ""
-                              : Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)),
-                        }))
-                      }
+                              : Math.max(0, Math.floor(Number(value) || 0)),
+                        }));
+                      }}
                       className="text-right font-mono font-bold text-xl h-11 border-slate-300"
                     />
                     <span className="font-medium text-slate-600 text-sm">P</span>
